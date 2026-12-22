@@ -240,7 +240,7 @@ details button{width:100%}
 <label class="toggle"><span>3초 카운트다운 촬영</span><input id="countdown" type="checkbox"></label>
 <label class="toggle"><span>프레임 절약 모드</span><input id="perfSave" type="checkbox"></label>
 <label class="toggle"><span>다중 얼굴 개별 동물</span><input id="multiAnimal" type="checkbox"></label>
-<label class="toggle"><span>‘없음’ 필터 표시</span><input id="showNone" type="checkbox" checked></label>
+<span hidden><label class="toggle"><span>‘없음’ 필터 표시</span><input id="showNone" type="checkbox" checked></label></span>
 <label class="toggle"><span>0.3초 지연</span><input id="delay" type="checkbox"></label>
 <button id="wipe">저장된 설정·세트 초기화</button>
 <p>단축키: 숫자(세트 전환), Space(사진), R(3초 녹화), M(마이크 입), Esc/더블클릭(OBS 복귀)</p>
@@ -555,11 +555,6 @@ function drawHandSilhouette(ctx, hands, widthScale){
       ctx.arc(p.x, p.y, palm * rRatio * widthScale, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 1;
-    for (const [a, b] of HAND_CONNECTIONS) {
-      ctx.beginPath(); ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); ctx.stroke();
-    }
   }
 }
 const handFxCanvas = document.createElement('canvas'), handFxCtx = handFxCanvas.getContext('2d');
@@ -674,22 +669,11 @@ function handsInFront(tracker, covers){
     fg.globalAlpha = 0.55;
     fg.fillRect(0, 0, W, H);
     fg.globalAlpha = 1;
-  } else {
-    fg.globalCompositeOperation = 'source-atop';
-    const [sr, sg, sb] = skin.map(Math.round);
-    fg.fillStyle = `rgba(${sr},${sg},${sb},0.22)`;
-    for (const k of covers) oblong(fg, k);
   }
-
   fg.globalCompositeOperation = 'source-atop';
-  fg.strokeStyle = 'rgba(255,245,238,0.28)';
-  fg.lineWidth = Math.max(1.5, W * 0.0028);
-  for (const h of hands) {
-    const pts = handPoints(h);
-    for (const [a, b] of HAND_CONNECTIONS) {
-      fg.beginPath(); fg.moveTo(pts[a].x, pts[a].y); fg.lineTo(pts[b].x, pts[b].y); fg.stroke();
-    }
-  }
+  fg.fillStyle = choice === 'auto' ? `rgb(${skin.map(Math.round)})` : choice;
+  for (const k of covers) oblong(fg, k);
+
   fg.globalCompositeOperation = 'source-over';
 
   g.save();
@@ -1105,7 +1089,7 @@ let current = '없음';
 const nav = $('nav');
 function renderNav(){
   nav.replaceChildren();
-  const list = [...($('showNone').checked ? ['없음'] : []), ...headNames.map(n => n+' 머리')];
+  const list = [...headNames.map(n => n+' 머리')];
   if (!list.includes(current)) current = list[0];
   for (const name of list) {
     const b = document.createElement('button');
@@ -1367,7 +1351,7 @@ try {
   const data = JSON.parse(localStorage.getItem(KEY));
   if (data) {
     for (const e of fields()) if (e.id in data.values) e[e.type === 'checkbox' ? 'checked' : 'value'] = data.values[e.id];
-    current = data.current || current;
+    if (data.current !== '없음') current = data.current || current;
   }
 } catch {}
 renderNav();
@@ -1526,7 +1510,7 @@ try {
           : current;
         filters[fKey]?.(p, Math.hypot(r.x-l.x, r.y-l.y), Math.atan2(r.y-l.y, r.x-l.x), q, mid, up, loudBoost);
       }
-      handsInFront(tracker, covers);
+      if (found) handsInFront(tracker, covers);
       g.restore();
 
       if ($('retro').checked) applyRetro();
